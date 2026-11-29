@@ -5,9 +5,9 @@ options analysis for each one. It does **not** place trades.
 
 ## What it does
 
-For each ticker, for one expiry (default Dec 31, 2026, 34 DTE from Nov 27):
-1. Gets the live price (Yahoo chart API, no login)
-2. Gets the option chain — via yfinance live, or from a CSV file you give it
+For each ticker, for one expiry (default Dec 31, 2026):
+1. Gets the live price (Yahoo chart API, no login — or Webull, with `--source webull`)
+2. Gets the option chain — via yfinance live, via Webull OpenAPI (`--source webull`), or from a CSV file you give it
 3. Builds 2 defined-risk case studies:
    - Bull Call Spread — buy ATM call, sell a call $5 wide above it
    - Bull Put Spread — sell ATM put, buy a put $5 wide below it
@@ -29,10 +29,15 @@ Rules baked in (Venu's mentor setup):
 
 ```bash
 python3 -m venv venv
-./venv/bin/pip install yfinance pandas numpy requests
+./venv/bin/pip install -r requirements.txt
 ```
 
-A venv is already created here in `venv/`, with yfinance 1.8.0.
+`requirements.txt` installs yfinance, pandas, numpy, requests, and
+`webull-openapi-python-sdk` (3.1.2, only needed for `--source webull`).
+
+On Venu's Mac, the local copy lives at
+`/Users/venu4461/Desktop/code/AI/options-analyzer` — pull the latest
+from GitHub there with `git pull`.
 
 ## Ticker list — in the code
 
@@ -58,11 +63,14 @@ overrides it for one run only.
 # Live — price + yfinance chain (Yahoo sometimes rate-limits, see below)
 ./venv/bin/python analyze.py --tickers AAPL NVDA QQQ TSLA SPY SPCX
 
+# Live — Webull chains instead of Yahoo (needs .env, see below)
+./venv/bin/python analyze.py --source webull --tickers QQQ
+
 # JSON output, for piping into another program / the algo
 ./venv/bin/python analyze.py --chain sample_chains.csv --tickers QQQ --json
 
-# Different expiry / risk cap
-./venv/bin/python analyze.py --tickers QQQ --expiry 2027-01-15 --max-risk 500
+# Different expiry / risk cap / account size
+./venv/bin/python analyze.py --tickers QQQ --expiry 2027-01-15 --max-risk 500 --account 2000
 ```
 
 ## Webull OpenAPI source — `--source webull`
@@ -93,9 +101,18 @@ How it works (`webull_source.py`):
 - Only strikes near ATM are fetched, so the spread math stays the same.
 
 **Never commit `.env`.** It is in `.gitignore`. Never paste keys in chat.
-Webull publishes no paper-trading endpoint for orders, so this module
-never calls any trading endpoint — if trading is ever added, it must
-be opt-in and paper-only.
+
+Note on paper trading: Webull *does* have a separate sandbox /
+paperTrade OpenAPI (separate sandbox keys, `api.sandbox.webull.com`,
+simulated orders, no real money). This program does **not** use it —
+`webull_source.py` is market-data only and never calls any trading
+endpoint. A future paper-only trader, if one is ever built, must use
+sandbox keys only, preview first, limit-only, 1 contract, and the
+$500 max-loss cap.
+
+Application name to use in Webull: `options-analyzer`
+(for paper, `options-analyzer-paper`). The name is just a label —
+it does not change what the code can do.
 
 ## Chain CSV format
 
@@ -123,6 +140,13 @@ current price. A deeper out-of-the-money put spread (short strike well
 below price) would show ~70-75% PoP — the program will show that when
 the chain has those strikes.
 
+Sat Nov 28, 2026:
+- Webull mode without keys fails cleanly with "Webull credentials
+  missing" (exit 1) instead of inventing numbers; CSV mode still
+  works, same QQQ / NVDA numbers as above.
+- Account default changed to $2,000 / max risk $500 (was $5,000):
+  JSON output now reports `"account": 2000, "max_risk": 500`.
+
 ## Limitations — read this
 
 - Yahoo / yfinance sometimes returns 429 / timeout in this VM. If live
@@ -135,4 +159,7 @@ the chain has those strikes.
   Its options chain is new / thin — verify it exists in Webull desktop
   before analyzing it, and expect wide bid/ask.
 - Paper trading only. Verify every debit/credit in Webull desktop
-  before placing anything. No live orders, no margin.
+  before placing anything. This program places no orders at all.
+- Paper account is a margin account, $2,000 (set Sat Nov 28, 2026),
+  max risk $500 per trade. Margin is what allows vertical spreads
+  in paper trading — do not request a live margin account.
