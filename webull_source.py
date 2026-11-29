@@ -49,20 +49,41 @@ def load_env_file(path=".env"):
     return True
 
 
-def _get_client():
-    """Return a DataClient, or raise a clear error if keys are missing."""
-    load_env_file()
-    # Also try .env next to this file, in case analyze.py is run from elsewhere.
-    load_env_file(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
-    app_key = os.environ.get("WEBULL_APP_KEY")
-    app_secret = os.environ.get("WEBULL_APP_SECRET")
-    region = os.environ.get("WEBULL_REGION_ID", "us")
-    if not app_key or not app_secret or app_key in ("your_app_key", ""):
-        raise RuntimeError(
+SANDBOX_ENDPOINT = "api.sandbox.webull.com"
+
+
+def _get_client(paper=False):
+    """Return a DataClient, or raise a clear error if keys are missing.
+
+    paper=False (default): live keys WEBULL_APP_KEY/SECRET from .env, prod endpoint.
+    paper=True: paper keys WEBULL_PAPER_APP_KEY/SECRET from .env.paper,
+    sandbox endpoint — data AND trading both in paper, one key pair.
+    Sandbox data is delayed ~15 minutes by default.
+    """
+    if paper:
+        load_env_file(".env.paper")
+        load_env_file(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env.paper"))
+        app_key = os.environ.get("WEBULL_PAPER_APP_KEY")
+        app_secret = os.environ.get("WEBULL_PAPER_APP_SECRET")
+        missing_msg = (
+            "Paper credentials missing. Copy .env.paper.example to .env.paper and set "
+            "WEBULL_PAPER_APP_KEY and WEBULL_PAPER_APP_SECRET from the paperTrade "
+            "Developer Console — never paste them in chat."
+        )
+    else:
+        load_env_file()
+        # Also try .env next to this file, in case analyze.py is run from elsewhere.
+        load_env_file(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
+        app_key = os.environ.get("WEBULL_APP_KEY")
+        app_secret = os.environ.get("WEBULL_APP_SECRET")
+        missing_msg = (
             "Webull credentials missing. Copy .env.example to .env and set "
             "WEBULL_APP_KEY and WEBULL_APP_SECRET from "
             "https://www.webull.com/center#openApiManagement — never paste them in chat."
         )
+    region = os.environ.get("WEBULL_REGION_ID", "us")
+    if not app_key or not app_secret or app_key in ("your_app_key", "your_paper_app_key", ""):
+        raise RuntimeError(missing_msg)
     try:
         from webull.core.client import ApiClient
         from webull.data.data_client import DataClient
@@ -72,10 +93,15 @@ def _get_client():
             "./venv/bin/pip install -r requirements.txt"
         ) from e
     api_client = ApiClient(app_key, app_secret, region)
-    endpoint = os.environ.get("WEBULL_API_ENDPOINT")
+    endpoint = SANDBOX_ENDPOINT if paper else os.environ.get("WEBULL_API_ENDPOINT")
     if endpoint:
         api_client.add_endpoint(region, endpoint)
     return DataClient(api_client)
+
+
+def get_paper_data_client():
+    """DataClient using paper keys + sandbox endpoint — both data and trading in paper."""
+    return _get_client(paper=True)
 
 
 def occ_symbol(ticker: str, expiry: str, kind: str, strike: float) -> str:

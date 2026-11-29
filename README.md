@@ -66,6 +66,9 @@ overrides it for one run only.
 # Live — Webull chains instead of Yahoo (needs .env, see below)
 ./venv/bin/python analyze.py --source webull --tickers QQQ
 
+# Both data and trading in paper — paper keys + sandbox data (delayed ~15 min)
+./venv/bin/python analyze.py --source webull --paper --tickers QQQ
+
 # JSON output, for piping into another program / the algo
 ./venv/bin/python analyze.py --chain sample_chains.csv --tickers QQQ --json
 
@@ -120,12 +123,18 @@ it does not change what the code can do.
 program that does — **paper only**.
 
 Two clients, never mixed:
-- **Live data, read-only:** prod keys from `.env`, `DataClient` only.
-  It can only read chains / prices. No trading methods exist on it.
 - **Paper trading:** sandbox keys from `.env.paper`, `TradeClient`,
   endpoint hard-coded to `api.sandbox.webull.com`. If that endpoint
   is not sandbox, the program refuses to run. It also refuses if the
   paper key is identical to the live key.
+- **Data, both in paper by default:** the price check in
+  `trade_paper.py` uses the *paper* keys + sandbox endpoint too, so
+  data and trading both run in the paper account with one key pair.
+  Sandbox data is delayed ~15 minutes by default. Add `--live-data`
+  only if you want live prod data (`.env`) to price a paper order.
+  The same split exists in `analyze.py`: `--source webull --paper`
+  pulls chains from sandbox with paper keys; without `--paper` it
+  uses live keys from `.env`.
 
 Guards on every order:
 - Preview first, always. Place only with `--place --confirm PAPER`

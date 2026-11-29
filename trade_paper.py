@@ -20,6 +20,8 @@ spreads live. Run --accounts first and check the balance / account
 id before placing anything. Do not assume it is $2,000.
 
 Usage:
+  # Both data and trading in paper (default): paper keys for data too.
+  # Add --live-data only if you want live prod data to price a paper order.
   # Check both clients, list paper accounts — no order, no preview
   ./venv/bin/python trade_paper.py --accounts
 
@@ -201,8 +203,10 @@ def main():
     ap.add_argument("--short-strike", type=float, help="higher strike (short leg)")
     ap.add_argument("--limit", type=float, help="net debit (bull-call) or net credit (bull-put), per contract")
     ap.add_argument("--account-id", help="paper account id from --accounts")
-    ap.add_argument("--env-file", default=".env", help="live data .env file")
+    ap.add_argument("--env-file", default=".env", help="live data .env file (only with --live-data)")
     ap.add_argument("--paper-env-file", default=".env.paper", help="paper trading .env file")
+    ap.add_argument("--live-data", action="store_true",
+                    help="price the order with LIVE prod data instead of paper data (default is paper data)")
     args = ap.parse_args()
 
     # --- paper client (sandbox only) ---
@@ -240,16 +244,21 @@ def main():
         print(f"Missing: {', '.join(missing)} — see --help, or run --accounts first.", file=sys.stderr)
         raise SystemExit(1)
 
-    # --- live data check (read-only): verify the limit is near the live mid ---
+    # --- data check (read-only): paper data by default, live only with --live-data ---
     try:
         import webull_source
 
-        webull_source.load_env_file(args.env_file)
-        live = get_live_data_client()
-        price = webull_source.fetch_price_webull(args.ticker, live)
-        print(f"Live price (read-only, prod data): {args.ticker} ${price:.2f}" if price else "Live price unavailable — continuing with your limit, verify it in Webull desktop.")
+        if args.live_data:
+            webull_source.load_env_file(args.env_file)
+            data_client = get_live_data_client()
+            label = "Live price (read-only, prod data)"
+        else:
+            data_client = webull_source.get_paper_data_client()
+            label = "Paper price (read-only, sandbox data, ~15 min delayed)"
+        price = webull_source.fetch_price_webull(args.ticker, data_client)
+        print(f"{label}: {args.ticker} ${price:.2f}" if price else "Price unavailable — continuing with your limit, verify it in Webull desktop.")
     except Exception as e:  # noqa: BLE001
-        print(f"Live data check failed ({e}) — continuing with your limit, verify it in Webull desktop.")
+        print(f"Data check failed ({e}) — continuing with your limit, verify it in Webull desktop.")
 
     try:
         order, max_loss, max_profit, breakeven = build_vertical_order(

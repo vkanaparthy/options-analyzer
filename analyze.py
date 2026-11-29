@@ -325,6 +325,8 @@ def main():
     ap.add_argument("--price", nargs="*", help="override price: TICKER:PRICE, e.g. QQQ:650.99")
     ap.add_argument("--source", choices=["yahoo", "webull"], default="yahoo",
                     help="chain source: yahoo (yfinance, default) or webull (official Webull OpenAPI, needs .env)")
+    ap.add_argument("--paper", action="store_true",
+                    help="with --source webull: use paper keys (.env.paper) + sandbox endpoint for data — both data and trading in paper")
     ap.add_argument("--env-file", default=".env", help="Webull .env file, default .env (only used with --source webull)")
     ap.add_argument("--json", action="store_true", help="output JSON instead of text")
     args = ap.parse_args()
@@ -342,7 +344,7 @@ def main():
         try:
             import webull_source
             webull_source.load_env_file(args.env_file)
-            webull_client = webull_source._get_client()
+            webull_client = webull_source._get_client(paper=args.paper)
         except Exception as e:  # noqa: BLE001 - report clearly, don't invent numbers
             print(f"Webull source unavailable: {e}", file=sys.stderr)
             print("Fix .env, or run without --source webull to use Yahoo / CSV.", file=sys.stderr)
