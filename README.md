@@ -114,6 +114,64 @@ Application name to use in Webull: `options-analyzer`
 (for paper, `options-analyzer-paper`). The name is just a label —
 it does not change what the code can do.
 
+## Paper trading — `trade_paper.py` (live data in, paper orders out)
+
+`analyze.py` never places orders. `trade_paper.py` is the separate
+program that does — **paper only**.
+
+Two clients, never mixed:
+- **Live data, read-only:** prod keys from `.env`, `DataClient` only.
+  It can only read chains / prices. No trading methods exist on it.
+- **Paper trading:** sandbox keys from `.env.paper`, `TradeClient`,
+  endpoint hard-coded to `api.sandbox.webull.com`. If that endpoint
+  is not sandbox, the program refuses to run. It also refuses if the
+  paper key is identical to the live key.
+
+Guards on every order:
+- Preview first, always. Place only with `--place --confirm PAPER`
+  plus typing `PAPER` at the prompt.
+- Limit-only, 1 contract, `DAY` time-in-force, `VERTICAL` strategy,
+  both legs in one order (never legged in separately).
+- Max loss $500 — an order over that is refused before preview.
+- Bull call: `--limit` is the net debit you pay. Bull put: `--limit`
+  is the net credit you receive.
+
+```bash
+# 1. List paper accounts — no order, no preview. Check the balance first:
+#    the sandbox paper account is SEPARATE from the Webull app paper
+#    account where the Nov 30 A/B spreads live. Do not assume $2,000.
+./venv/bin/python trade_paper.py --accounts
+
+# 2. Preview only (default) — QQQ Dec 31 bull call $650/$653, debit $1.70
+./venv/bin/python trade_paper.py --preview --ticker QQQ --expiry 2026-12-31 \
+    --strategy bull-call --long-strike 650 --short-strike 653 --limit 1.70 --account-id <id>
+
+# 3. Place it in paper — after preview, with confirmation
+./venv/bin/python trade_paper.py --place --confirm PAPER --ticker QQQ --expiry 2026-12-31 \
+    --strategy bull-call --long-strike 650 --short-strike 653 --limit 1.70 --account-id <id>
+
+# Bull put spread (credit $1.34)
+./venv/bin/python trade_paper.py --preview --ticker QQQ --expiry 2026-12-31 \
+    --strategy bull-put --long-strike 650 --short-strike 653 --limit 1.34 --account-id <id>
+```
+
+Setup for paper keys:
+1. In Webull's Developer Console, switch to **paperTrade**, apply for
+   OpenAPI for PaperTrade (approved automatically, usually minutes),
+   register an application named `options-analyzer-paper`, Generate Key.
+2. `cp .env.paper.example .env.paper` and fill in
+   `WEBULL_PAPER_APP_KEY` / `WEBULL_PAPER_APP_SECRET`.
+3. Never commit `.env.paper` — it is in `.gitignore`. Never paste keys
+   in chat. Live keys do not work in paper, paper keys do not work live.
+
+Tested Sat Nov 28, 2026 (no keys yet, so no live call):
+- `--help`, `--accounts` without keys fails cleanly with a clear
+  "Paper credentials missing" error, exit 1.
+- Order builder verified: bull call $650/$653 at $1.70 → max loss $170,
+  max profit $130, breakeven $651.70; bull put at $1.34 → max loss $166,
+  max profit $134, breakeven $651.66; a $6.00 limit (max loss $600) is
+  refused before preview.
+
 ## Chain CSV format
 
 `sample_chains.csv` — columns: `ticker,expiry,type,strike,bid,ask,iv`

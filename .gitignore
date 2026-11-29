@@ -1,6 +1,8 @@
 .env
+.env.paper
 venv/
 __pycache__/
 *.pyc
 conf/
+.webull-tokens/
 *.muse-github-snapshot-sync.json
