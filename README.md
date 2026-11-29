@@ -21,7 +21,7 @@ For each ticker, for one expiry (default Dec 31, 2026, 34 DTE from Nov 27):
    width × $100 at expiry.
 
 Rules baked in (Venu's mentor setup):
-- $5,000 paper account, max risk $500 per trade (10%)
+- $2,000 paper account (margin), max risk $500 per trade (25%) — set Sat Nov 28, 2026
 - Defined-risk only, 30-45 DTE preferred
 - Educational case studies only, not financial advice
 

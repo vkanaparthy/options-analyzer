@@ -40,13 +40,13 @@ Usage:
 
   # pick an expiry / risk cap:
   ./venv/bin/python analyze.py --chain sample_chains.csv --tickers QQQ \
-      --expiry 2026-12-31 --max-risk 500 --account 5000
+      --expiry 2026-12-31 --max-risk 500 --account 2000
 
   # JSON output for the algo / for piping into another program:
   ./venv/bin/python analyze.py --chain sample_chains.csv --tickers QQQ --json
 
 Rules, from Venu's mentor setup (Wed Nov 25, 2026):
-  - Beginner, $5,000 paper account, max risk 10% = $500 per trade
+  - Beginner, $2,000 paper account (margin, Sat Nov 28, 2026), max risk $500 per trade (25%)
   - Defined-risk only, 1-2 strategies per ticker
   - Preferred 30-45 DTE swing trades
   - Risk-first: max loss, breakeven, PoP, assignment/pin risk first
@@ -321,7 +321,7 @@ def main():
     ap.add_argument("--chain", help="CSV chain file, columns ticker,expiry,type,strike,bid,ask,iv")
     ap.add_argument("--expiry", default="2026-12-31", help="expiry YYYY-MM-DD, default 2026-12-31 (34 DTE from Nov 27)")
     ap.add_argument("--max-risk", type=float, default=500, help="max loss per trade, default $500")
-    ap.add_argument("--account", type=float, default=5000, help="paper account size, default $5000")
+    ap.add_argument("--account", type=float, default=2000, help="paper account size, default $2000")
     ap.add_argument("--price", nargs="*", help="override price: TICKER:PRICE, e.g. QQQ:650.99")
     ap.add_argument("--source", choices=["yahoo", "webull"], default="yahoo",
                     help="chain source: yahoo (yfinance, default) or webull (official Webull OpenAPI, needs .env)")
