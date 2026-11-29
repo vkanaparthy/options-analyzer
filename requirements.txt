@@ -2,3 +2,4 @@ yfinance
 pandas
 numpy
 requests
+webull-openapi-python-sdk

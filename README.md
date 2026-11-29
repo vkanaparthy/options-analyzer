@@ -65,6 +65,38 @@ overrides it for one run only.
 ./venv/bin/python analyze.py --tickers QQQ --expiry 2027-01-15 --max-risk 500
 ```
 
+## Webull OpenAPI source — `--source webull`
+
+This replaces Yahoo with Webull's own option chains, so the numbers
+match Webull desktop. Market-data only — no trading, no orders.
+
+1. Create an App Key + App Secret at
+   https://www.webull.com/center#openApiManagement (Webull US)
+2. `cp .env.example .env` and fill in the two keys in `.env`
+3. Option market-data subscription is required for real-time option
+   snapshots. Without it, the program fails with a clear error instead
+   of inventing numbers.
+4. Install: `./venv/bin/pip install -r requirements.txt`
+   (adds `webull-openapi-python-sdk` 3.1.2)
+5. Run:
+   ```bash
+   ./venv/bin/python analyze.py --source webull --tickers QQQ
+   ./venv/bin/python analyze.py --source webull
+   ```
+
+How it works (`webull_source.py`):
+- `instrument.list_option_contracts` — `GET /trading/instruments/options/contracts/list`,
+  filtered to your expiry
+- `option_market_data.get_option_snapshot` — bid/ask, IV, Greeks, in
+  batches of 20 OCC symbols (e.g. `QQQ261231C00650000`), 1 request/sec
+- Underlying price via `market_data.get_snapshot`
+- Only strikes near ATM are fetched, so the spread math stays the same.
+
+**Never commit `.env`.** It is in `.gitignore`. Never paste keys in chat.
+Webull publishes no paper-trading endpoint for orders, so this module
+never calls any trading endpoint — if trading is ever added, it must
+be opt-in and paper-only.
+
 ## Chain CSV format
 
 `sample_chains.csv` — columns: `ticker,expiry,type,strike,bid,ask,iv`

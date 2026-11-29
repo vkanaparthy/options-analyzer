@@ -34,6 +34,10 @@ Usage:
   # --tickers overrides DEFAULT_TICKERS for this one run only
   ./venv/bin/python analyze.py --tickers AAPL NVDA QQQ TSLA SPY SPCX
 
+  # Webull OpenAPI chain (needs .env with WEBULL_APP_KEY / WEBULL_APP_SECRET,
+  # see webull_source.py — market-data only, no trading):
+  ./venv/bin/python analyze.py --source webull --tickers QQQ
+
   # pick an expiry / risk cap:
   ./venv/bin/python analyze.py --chain sample_chains.csv --tickers QQQ \
       --expiry 2026-12-31 --max-risk 500 --account 5000
@@ -319,6 +323,9 @@ def main():
     ap.add_argument("--max-risk", type=float, default=500, help="max loss per trade, default $500")
     ap.add_argument("--account", type=float, default=5000, help="paper account size, default $5000")
     ap.add_argument("--price", nargs="*", help="override price: TICKER:PRICE, e.g. QQQ:650.99")
+    ap.add_argument("--source", choices=["yahoo", "webull"], default="yahoo",
+                    help="chain source: yahoo (yfinance, default) or webull (official Webull OpenAPI, needs .env)")
+    ap.add_argument("--env-file", default=".env", help="Webull .env file, default .env (only used with --source webull)")
     ap.add_argument("--json", action="store_true", help="output JSON instead of text")
     args = ap.parse_args()
 
@@ -330,6 +337,16 @@ def main():
     chains = load_chain_csv(args.chain) if args.chain else {}
     out = []
     tickers = args.tickers if args.tickers else DEFAULT_TICKERS
+    webull_client = None
+    if args.source == "webull":
+        try:
+            import webull_source
+            webull_source.load_env_file(args.env_file)
+            webull_client = webull_source._get_client()
+        except Exception as e:  # noqa: BLE001 - report clearly, don't invent numbers
+            print(f"Webull source unavailable: {e}", file=sys.stderr)
+            print("Fix .env, or run without --source webull to use Yahoo / CSV.", file=sys.stderr)
+            raise SystemExit(1)
     for ticker in [t.upper() for t in tickers]:
         # SPCX is SpaceX, IPO Jun 12 2026 — note it in the output, don't silently skip it.
         price_info = None
@@ -344,6 +361,23 @@ def main():
         elif ticker in chains:
             expiry = sorted(chains[ticker])[-1]
             chain = chains[ticker][expiry]
+        elif args.source == "webull":
+            try:
+                import webull_source
+                if price_info is None:
+                    wb_price = webull_source.fetch_price_webull(ticker, webull_client)
+                    if wb_price:
+                        price_info = {"price": wb_price, "prev_close": wb_price}
+                raw = webull_source.build_chain_webull(
+                    ticker, expiry, price_info["price"] if price_info else None, webull_client
+                )
+                chain = {
+                    "calls": {s: Leg("call", s, v["bid"], v["ask"], v.get("iv", 0.30)) for s, v in raw["calls"].items()},
+                    "puts": {s: Leg("put", s, v["bid"], v["ask"], v.get("iv", 0.30)) for s, v in raw["puts"].items()},
+                }
+            except Exception as e:  # noqa: BLE001
+                out.append({"ticker": ticker, "error": f"Webull failed: {e}"})
+                continue
         else:
             expiry, chain = load_chain_yfinance(ticker, expiry)
         out.append(analyze_ticker(ticker, price_info, chain, expiry, args.max_risk, args.account))
