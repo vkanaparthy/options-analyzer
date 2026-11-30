@@ -24,7 +24,7 @@ How it gets data — in order of reliability:
 
 Usage:
   # no arguments — analyzes DEFAULT_TICKERS in the code:
-  #   ["AAPL", "NVDA", "QQQ", "TSLA", "SPY", "SPCX"]
+  #   ["AAPL", "AMZN", "NVDA", "QQQ", "TSLA", "SPY", "SPCX", "SNDK", "CRVW"]
   ./venv/bin/python analyze.py
 
   # with the sample chains (works offline, no live fetch needed):
@@ -67,7 +67,7 @@ import requests
 # argument analyzes this whole list.
 # SPCX is SpaceX, IPO Jun 12 2026, Nasdaq. APPL in the original list
 # was a typo for AAPL.
-DEFAULT_TICKERS = ["AAPL", "NVDA", "QQQ", "TSLA", "SPY", "SPCX"]
+DEFAULT_TICKERS = ["AAPL", "AMZN", "NVDA", "PLTR", "QQQ", "TSLA", "SPY", "SPCX", "SNDK", "CRVW",  "NBIS", "ANT"]
 
 UA = {"User-Agent": "Mozilla/5.0 (options-analyzer educational paper trading)"}
 DISCLAIMER = (
